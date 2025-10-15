@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  # MongoDB for experiment storage
+  mongo:
+    image: mongo:7.0
+    container_name: recursive_reasoning_mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: recursive_reasoning
+    networks:
+      - benchmark_network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Streamlit Dashboard
+  streamlit:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.streamlit
+    container_name: recursive_reasoning_dashboard
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./streamlit_app:/app/streamlit_app
+      - ./src:/app/src
+      - ./config:/app/config
+      - ./experiments:/app/experiments
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017
+      - MONGODB_DATABASE=recursive_reasoning
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - benchmark_network
+    command: streamlit run streamlit_app/app.py --server.address=0.0.0.0
+
+  # Benchmark Worker (optional - for automated runs)
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    container_name: recursive_reasoning_worker
+    volumes:
+      - ./src:/app/src
+      - ./config:/app/config
+      - ./data:/app/data
+      - ./experiments:/app/experiments
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017
+      - MONGODB_DATABASE=recursive_reasoning
+      - OLLAMA_HOST=http://host.docker.internal:11434
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - benchmark_network
+    profiles:
+      - worker  # Only start with: docker-compose --profile worker up
+
+volumes:
+  mongodb_data:
+
+networks:
+  benchmark_network:
+    driver: bridge
+
+

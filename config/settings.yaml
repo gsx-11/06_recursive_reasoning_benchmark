@@ -1,0 +1,159 @@
+# Recursive Reasoning Benchmark Configuration
+
+# Model settings
+models:
+  phi3:
+    name: "phi3:mini"
+    display_name: "Phi-3-Mini"
+    params: 3.8e9
+    quantization: "q4_K_M"
+    context_length: 4096
+    temperature: 0.7
+    
+  gemma2:
+    name: "gemma2:7b"
+    display_name: "Gemma-2-7B"
+    params: 7e9
+    quantization: "q4_K_M"
+    context_length: 8192
+    temperature: 0.7
+    
+  mistral:
+    name: "mistral:7b-instruct"
+    display_name: "Mistral-7B-Instruct"
+    params: 7e9
+    quantization: "q4_K_M"
+    context_length: 8192
+    temperature: 0.7
+
+# Recursive reasoning settings
+reasoning:
+  max_depth: 5
+  min_depth: 1
+  default_depth: 3
+  
+  # Prompts for recursive loop
+  critique_prompt: |
+    Analyze your previous answer carefully and identify any potential errors, 
+    logical gaps, or areas that need improvement. Be specific and critical.
+    
+  refinement_prompt: |
+    Based on the critique above, refine and improve your answer. 
+    Fix any errors and strengthen weak areas.
+    
+  # Early stopping
+  early_stop_enabled: true
+  convergence_threshold: 0.95  # Stop if answer similarity > 95%
+  
+  # Deep supervision (from paper)
+  nsup_max: 16  # Maximum supervision steps (from TRM paper)
+  
+  # Adaptive Controller (ACT mechanism)
+  use_adaptive_controller: true
+  use_qlearning: true
+  min_improvement: 0.01  # Stop if improvement < 1%
+  improvement_window: 3  # Look back N steps
+  patience: 3  # Stop after N steps without improvement
+  target_loss: 0.01  # Stop if loss below this
+  diminishing_threshold: 0.02  # Stop if avg improvement < 2%
+  
+# Dataset settings
+datasets:
+  arc_agi:
+    train_path: "data/arc_agi/training"
+    eval_path: "data/arc_agi/evaluation"
+    test_path: "data/arc_agi/test"
+    max_grid_size: 30
+    download_url: "https://github.com/fchollet/ARC-AGI/archive/refs/heads/master.zip"
+    
+  arc_agi_2:
+    eval_path: "data/arc_agi/arc_agi_2_evaluation"
+    download_url: "https://github.com/arc-prize/ARC-AGI-2/archive/refs/heads/main.zip"
+    
+  gsm8k:
+    train_path: "data/gsm8k/train.jsonl"
+    test_path: "data/gsm8k/test.jsonl"
+    download_url: "https://github.com/openai/grade-school-math/raw/master/grade_school_math/data"
+    
+  conceptarc:
+    path: "data/conceptarc"
+    download_url: "https://github.com/victorvikram/ConceptARC/archive/refs/heads/main.zip"
+
+# Evaluation metrics
+metrics:
+  primary:
+    - accuracy
+    - token_efficiency
+    - compute_efficiency
+    
+  secondary:
+    - convergence_depth
+    - improvement_rate
+    - partial_match_score
+    
+  compute:
+    flops_per_token:
+      phi3: 7.6e9  # Approximate FLOPs per token
+      gemma2: 14e9
+      mistral: 14e9
+
+# MongoDB configuration
+mongodb:
+  uri: "mongodb://localhost:27017"
+  database: "recursive_reasoning"
+  collections:
+    experiments: "experiments"
+    results: "results"
+    traces: "traces"
+  
+  # Connection settings
+  timeout_ms: 5000
+  max_pool_size: 10
+
+# Weights & Biases (optional)
+wandb:
+  enabled: false
+  project: "recursive-reasoning-benchmark"
+  entity: null  # Your W&B username
+  tags:
+    - "recursive-reasoning"
+    - "tiny-networks"
+    - "arc-agi"
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/benchmark.log"
+  console: true
+
+# Benchmark settings
+benchmark:
+  batch_size: 1  # Process one task at a time
+  max_samples: null  # null = all samples
+  save_traces: true  # Save full reasoning traces
+  save_frequency: 10  # Save every N tasks
+  
+  # Reproducibility
+  seed: 42
+  deterministic: true
+
+# Streamlit dashboard
+streamlit:
+  title: "Recursive Reasoning Benchmark"
+  theme: "light"
+  cache_ttl: 3600  # Cache results for 1 hour
+  refresh_interval: 30  # Auto-refresh every 30 seconds
+
+# Docker settings
+docker:
+  ollama_host: "http://localhost:11434"
+  mongodb_host: "mongodb://mongo:27017"
+
+# Hardware settings
+hardware:
+  device: "cuda"  # cuda, cpu, mps
+  mixed_precision: true
+  gradient_checkpointing: true
+  max_memory_gb: 14  # Leave 2GB for OS on 16GB GPU
+
